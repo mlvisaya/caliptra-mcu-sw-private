@@ -92,6 +92,9 @@ These are selected based on the MCI `RESET_REASON` register that is set by hardw
 1. Stash the MCU ROM and other security-sensitive measurements after Caliptra Runtime is available, using `CM_SHA_{INIT,UPDATE,FINAL}`.
 1. MCU ROM triggers a reset by writing `0x1` to the MCI `RESET_REQUEST` register. This generates a hardware reset of the MCU core while maintaining power. The MCI hardware automatically sets `RESET_REASON` to `FirmwareBootReset`, causing the MCU to restart and enter the Firmware Boot Reset flow, which will jump to the loaded firmware.
 
+For transport-specific image-transfer diagrams, activation handshakes, and error
+cases, see [I3C and AXI Streaming Boot](./streaming_boot.md).
+
 ```mermaid
 sequenceDiagram
     note right of mcu: check reset reason

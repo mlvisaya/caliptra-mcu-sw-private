@@ -2,6 +2,7 @@
 
 - [MCU Specification](./mcu.md)
 - [Reference ROM Specification](./rom.md)
+    - [I3C and AXI Streaming Boot](./streaming_boot.md)
     - [ROM I3C Services](./rom_i3c_services.md)
     - [Device Ownership Transfer](./dot.md)
         - [DOT I3C Recovery Protocol](./dot_i3c.md)
