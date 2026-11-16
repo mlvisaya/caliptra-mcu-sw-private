@@ -36,6 +36,50 @@ mod lpcip;
 #[cfg(hw_rev = "latest")]
 pub use lpcip::{LpcipUsbDriver, UsbError, UsbParams, UsbPoll};
 
+#[cfg(all(hw_rev = "latest", feature = "test-stress"))]
+pub use lpcip::UsbStressDriver;
+
+/// Standalone lab firmware: no recovery images, OTP programming or Core handoff.
+#[cfg(all(hw_rev = "latest", feature = "test-stress"))]
+pub fn stress_test(mut params: UsbParams) -> ! {
+    use caliptra_mcu_registers_generated::usb_combo::bits::DevcmdstatT;
+    use tock_registers::interfaces::Readable;
+
+    params.device_revision = 0x0102;
+    let registers = params.registers;
+    let mut driver = UsbStressDriver::new(params);
+    let mut first_connection = true;
+    loop {
+        if !first_connection {
+            while !registers
+                .dev0_csr_devcmdstat
+                .is_set(DevcmdstatT::VbusDebounced)
+            {
+                core::hint::spin_loop();
+            }
+        }
+        first_connection = false;
+        if let Err(error) = driver.initialize() {
+            caliptra_mcu_romtime::println!("[usb-stress] initialization failed: {:?}", error);
+            caliptra_mcu_romtime::test_exit(1);
+        }
+        caliptra_mcu_romtime::println!("[usb-stress] Device 0 ready");
+        loop {
+            match driver.poll() {
+                Ok(UsbPoll::Disconnected) => {
+                    caliptra_mcu_romtime::println!("[usb-stress] disconnected; waiting for VBUS");
+                    break;
+                }
+                Err(error) => {
+                    caliptra_mcu_romtime::println!("[usb-stress] service failed: {:?}", error);
+                    caliptra_mcu_romtime::test_exit(1);
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
 /// Enumeration-only ROM test entry point, not production recovery boot policy.
 #[cfg(all(hw_rev = "latest", feature = "test-enumeration"))]
 pub fn enumeration_test(params: UsbParams) -> ! {

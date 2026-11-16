@@ -18,10 +18,15 @@ const STALL: u32 = 1 << 29;
 const DATA1: u32 = (1 << 28) | (1 << 27);
 const KEEP_CLOCK: u32 = DevcmdstatT::ForceNeedclk::SET.value;
 
+#[cfg(feature = "test-stress")]
+mod stress;
+#[cfg(feature = "test-stress")]
+pub use stress::UsbStressDriver;
+
 /// All caller-supplied USB configuration. No release identity or mapping default.
 pub struct UsbParams {
     pub registers: StaticRef<usb_combo::regs::UsbCombo>,
-    /// Dedicated Device 0 SRAM; the driver reserves its first 448 bytes.
+    /// Dedicated Device 0 SRAM: enumeration reserves 448 bytes; stress reserves 1536.
     pub packet_memory: StaticRef<usb_dev0_mem::regs::UsbDev0Mem>,
     pub vendor_id: u16,
     pub product_id: u16,
@@ -56,6 +61,7 @@ pub enum UsbError {
     CancellationTimeout,
     NotInitialized,
     UnsupportedRequest,
+    RecoveryPathEnabled,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -5,6 +5,11 @@ pub fn enumeration_test() -> ! {
     caliptra_mcu_usb_common::enumeration_test(test_parameters())
 }
 
+#[cfg(feature = "test-lpcip-usb-stress")]
+pub fn stress_test() -> ! {
+    caliptra_mcu_usb_common::stress_test(test_parameters())
+}
+
 pub fn test_parameters() -> caliptra_mcu_usb_common::UsbParams {
     use caliptra_mcu_registers_generated::{usb_combo, usb_dev0_mem};
     use caliptra_mcu_romtime::StaticRef;

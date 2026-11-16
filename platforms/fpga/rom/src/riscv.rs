@@ -281,6 +281,11 @@ pub extern "C" fn rom_entry() -> ! {
         crate::usb::enumeration_test();
     }
 
+    #[cfg(all(hw_rev = "latest", feature = "test-lpcip-usb-stress"))]
+    if cfg!(feature = "test-lpcip-usb-stress") {
+        crate::usb::stress_test();
+    }
+
     // Initialize the primary flash controller
     let primary_flash_ctrl = FpgaFlashCtrl::initialize_flash_ctrl(PRIMARY_FLASH_CTRL_BASE);
 

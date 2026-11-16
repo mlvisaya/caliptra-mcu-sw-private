@@ -75,8 +75,11 @@ pub const ROM_ONLY_TEST_FEATURES: &[&str] = &[
 
 ];
 
-pub const LATEST_ROM_ONLY_TEST_FEATURES: &[&str] =
-    &["test-lpcip-usb-enumeration", "test-lpcip-usb-ocp-recovery"];
+pub const LATEST_ROM_ONLY_TEST_FEATURES: &[&str] = &[
+    "test-lpcip-usb-enumeration",
+    "test-lpcip-usb-ocp-recovery",
+    "test-lpcip-usb-stress",
+];
 
 pub const LATEST_EMULATOR_ROM_ONLY_TEST_FEATURES: &[&str] = &["test-lpcip-usb-host"];
 
@@ -231,6 +234,10 @@ mod tests {
                 platform,
                 Some("test-lpcip-usb-ocp-recovery")
             )));
+            assert!(latest.contains(&RomVariant::new(
+                platform,
+                Some("test-lpcip-usb-stress")
+            )));
         }
         assert!(latest.contains(&RomVariant::new(None, Some("test-lpcip-usb-host"))));
         assert!(!latest.contains(&RomVariant::new(Some("fpga"), Some("test-lpcip-usb-host"))));
@@ -251,6 +258,10 @@ mod tests {
                 );
                 assert_eq!(
                     features.contains(&"test-lpcip-usb-ocp-recovery"),
+                    revision == HardwareRevision::Latest
+                );
+                assert_eq!(
+                    features.contains(&"test-lpcip-usb-stress"),
                     revision == HardwareRevision::Latest
                 );
             }

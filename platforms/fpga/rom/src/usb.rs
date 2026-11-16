@@ -5,6 +5,13 @@ pub fn enumeration_test() -> ! {
     caliptra_mcu_usb_common::enumeration_test(test_parameters())
 }
 
+#[cfg(feature = "test-lpcip-usb-stress")]
+pub fn stress_test() -> ! {
+    let mut params = test_parameters();
+    params.enable_logs = false;
+    caliptra_mcu_usb_common::stress_test(params)
+}
+
 pub const FPGA_USB_COMBO_ADDR: usize = 0xa420_0000;
 pub const FPGA_USB_DEV0_MEM_ADDR: usize = 0xa430_0000;
 

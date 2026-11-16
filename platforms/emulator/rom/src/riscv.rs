@@ -238,6 +238,11 @@ pub extern "C" fn rom_entry() -> ! {
         crate::usb::enumeration_test();
     }
 
+    #[cfg(all(hw_rev = "latest", feature = "test-lpcip-usb-stress"))]
+    if cfg!(feature = "test-lpcip-usb-stress") {
+        crate::usb::stress_test();
+    }
+
     const EMULATOR_DOT_FLASH_SIZE: usize = 4 * 1024;
 
     let raw_dot_flash = unsafe {

@@ -18,12 +18,24 @@ Abstract:
 #[cfg(all(feature = "test-lpcip-usb-enumeration", not(hw_rev = "latest")))]
 compile_error!("LPCIP USB enumeration requires CALIPTRA_HW_REV=latest");
 
+#[cfg(all(feature = "test-lpcip-usb-stress", not(hw_rev = "latest")))]
+compile_error!("LPCIP USB stress requires CALIPTRA_HW_REV=latest");
+#[cfg(all(
+    feature = "test-lpcip-usb-stress",
+    any(
+        feature = "test-lpcip-usb-enumeration",
+        feature = "test-lpcip-usb-ocp-recovery"
+    )
+))]
+compile_error!("USB stress must be a separate ROM personality");
+
 #[cfg(all(
     target_arch = "riscv32",
     hw_rev = "latest",
     any(
         feature = "test-lpcip-usb-enumeration",
-        feature = "test-lpcip-usb-ocp-recovery"
+        feature = "test-lpcip-usb-ocp-recovery",
+        feature = "test-lpcip-usb-stress"
     )
 ))]
 mod usb;
