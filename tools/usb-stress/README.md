@@ -111,6 +111,63 @@ To return to OCP recovery, rebuild and program the normal `htg940` or
 
 ## Device contract
 
+### Experimental HTG dual-MCU image
+
+The colleague `htg940_dual_mcu_shared_usb` implementation adds a second MCU/MCI
+but retains one USB hub/PHY. Do not use the single-core forced-ULPI BIT/MMI with
+these secondary-ROM instructions.
+
+- MCU0 uses the existing `test-lpcip-usb-stress` ROM, USB DEV0 and lab PID
+  `0424:0007`. It alone initializes the shared hub, PHY and OCP path disable.
+- MCU1 uses `test-lpcip-usb-stress-mcu1`, linked at reset vector `0xB0060000`
+  with MCI1 at `0xA9000000` and private SRAM at `0xA9C00000`. Its USB CSR and
+  packet SRAM windows are `0xA4400000` and `0xA4500000`. Lab PID is `0424:0008`.
+  This is a test identity, not a production VID/PID allocation.
+- MCU1 waits up to 3,600,000,000 cycles for MCU0's hub ENABLE/DCON, then uses
+  only its device CSR/SRAM. It does not initialize or disconnect the common PHY
+  or touch shared recovery CSRs. Both use polling, not USB interrupt routing.
+- Neither ROM boots Core firmware, downloads recovery payloads or provisions OTP.
+  The base bitstream's Core ROM, OTP and firmware flash are preserved.
+
+Extract the supplied colleague package into a new Windows-accessible folder.
+The dual script accepts a package root containing `fpga/base`, the matching
+`fpga/htg940_board_top.mmi`, `fpga/htg940_usb_dual_ila.ltx`, `tools` and `host`.
+The existing Windows `program-htg940.sh` helper must be in its parent directory.
+Check the handoff's checksums/provenance before use.
+
+```bash
+# Build both 128-KiB ROMs and validate both MMI instances; do not program:
+bash tools/usb-stress/test-htg940-dual-usb-stress.sh --package-dir /mnt/c/path/package
+# Patch only both MCU ROMs, volatile JTAG program, reset once via COM8 and test:
+bash tools/usb-stress/test-htg940-dual-usb-stress.sh --package-dir /mnt/c/path/package --program
+```
+
+Final ROMs are staged at `target/htg940-dual-usb-stress/mcu0_rom.bin` and
+`mcu1_rom.bin`. BIT/provenance, one UART log and separate host/JSON reports
+remain in the package folder. Device 1 needs its own Windows WinUSB/libusbK
+driver installation for PID `0008`; replacing Device 0's driver does not
+install it automatically. Never replace the hub or COM8 driver.
+
+`run_htg940_dual_stress.py` runs two independent host processes concurrently
+with one owned UART console. Its default 11 groups omit `port_cycle`, avoiding
+an intentional connection change while measuring shared-USB traffic. It
+requires explicit per-device passing reports and never resets/retries a failed
+device. A pass establishes only the requested workload; supplied RTL timing
+closure, authenticated recovery, and USB compliance remain separate.
+Use its `--no-restart` option to test already-running ROMs while merely
+monitoring UART. Dual discovery allows 60 seconds for Windows to publish both
+interfaces after a new device identity appears.
+
+On the supplied November 16 dual-MCU implementation, both devices passed all
+11 default groups concurrently at HS/512-byte packets, queue depth eight and
+two iterations. Each passed 36 cancellation checks and 16 queued EP0 transfers.
+A separate simultaneous 90-second loopback soak passed: MCU0 transferred
+122,487,808 bytes in each direction and MCU1 122,382,848 bytes in each direction,
+about 2.596 and 2.594 MiB/s aggregate IN+OUT respectively. These are Python-host
+measurements, not line-rate claims. The first run's secondary discovery timed
+out before Windows exposed that interface; a subsequent read-only probe
+confirmed both CST1 devices and the passing runs did not reset the board.
+
 One vendor interface uses alternate 0 with no data endpoints and alternate
 1 with bulk OUT `0x01` and IN `0x81`. EP0 remains 64 bytes. Bulk maximum
 packet size is 64 at full speed and 512 at high speed. The controller uses

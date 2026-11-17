@@ -87,16 +87,18 @@ impl UsbStressDriver {
         {
             return Err(UsbError::InvalidPacketMemory);
         }
-        params
-            .registers
-            .recovery_caliptra_ctrl
-            .modify(CaliptraCtrl::OcpPathDisable::SET);
-        if !params
-            .registers
-            .recovery_caliptra_ctrl
-            .is_set(CaliptraCtrl::OcpPathDisable)
-        {
-            return Err(UsbError::RecoveryPathEnabled);
+        if params.shared_phy_owner {
+            params
+                .registers
+                .recovery_caliptra_ctrl
+                .modify(CaliptraCtrl::OcpPathDisable::SET);
+            if !params
+                .registers
+                .recovery_caliptra_ctrl
+                .is_set(CaliptraCtrl::OcpPathDisable)
+            {
+                return Err(UsbError::RecoveryPathEnabled);
+            }
         }
         self.driver.initialize()?;
         self.reset_session();

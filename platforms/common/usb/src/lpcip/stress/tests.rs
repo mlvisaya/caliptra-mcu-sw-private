@@ -23,6 +23,29 @@ fn setup(raw: [u8; 8]) -> SetupPacket {
 }
 
 #[test]
+fn secondary_initialization_leaves_shared_recovery_hub_and_phy_untouched() {
+    #[repr(align(131072))]
+    struct AlignedMemory(usb_dev0_mem::regs::UsbDev0Mem);
+    let memory = std::boxed::Box::leak(std::boxed::Box::new(AlignedMemory(unsafe {
+        core::mem::zeroed()
+    })));
+    let mut params = super::super::tests::params();
+    params.packet_memory = unsafe { StaticRef::new(&memory.0) };
+    params.shared_phy_owner = false;
+    let registers = params.registers;
+    registers.recovery_caliptra_ctrl.set(0);
+    registers.hub_control.set(0x1234);
+    registers.hub_ulpidebug.set(0x5678);
+    let mut driver = UsbStressDriver::new(params);
+    assert_eq!(driver.initialize(), Err(UsbError::UnsupportedPhyInterface));
+    assert_eq!(registers.recovery_caliptra_ctrl.get(), 0);
+    assert_eq!(registers.hub_control.get(), 0x1234);
+    assert_eq!(registers.hub_ulpidebug.get(), 0x5678);
+    driver.driver.params.enable_hub = true;
+    assert_eq!(driver.driver.validate(), Err(UsbError::InvalidParameters));
+}
+
+#[test]
 fn stress_descriptors_keep_ep0_64_and_select_bulk_packet_size_by_speed() {
     let mut driver = driver();
     for (speed, packet) in [(1, 64u16), (2, 512)] {

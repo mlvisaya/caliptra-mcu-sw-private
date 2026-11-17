@@ -11,6 +11,7 @@ pub(super) fn params() -> UsbParams {
     let registers = Box::leak(Box::new(unsafe { core::mem::zeroed() }));
     let memory = Box::leak(Box::new(unsafe { core::mem::zeroed() }));
     UsbParams {
+        shared_phy_owner: true,
         registers: unsafe { StaticRef::new(registers) },
         packet_memory: unsafe { StaticRef::new(memory) },
         vendor_id: 0x1234,

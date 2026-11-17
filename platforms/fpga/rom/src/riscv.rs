@@ -156,7 +156,16 @@ impl RomHooks for LoggingRomHooks {
 // re-export these so the common ROM and runtime can use them
 #[no_mangle]
 #[used]
-pub static MCU_MEMORY_MAP: McuMemoryMap = caliptra_mcu_config_fpga::FPGA_MEMORY_MAP;
+pub static MCU_MEMORY_MAP: McuMemoryMap = if cfg!(feature = "test-lpcip-usb-stress-mcu1") {
+    McuMemoryMap {
+        rom_offset: 0xb006_0000,
+        mci_offset: 0xa900_0000,
+        sram_offset: 0xa9c0_0000,
+        ..caliptra_mcu_config_fpga::FPGA_MEMORY_MAP
+    }
+} else {
+    caliptra_mcu_config_fpga::FPGA_MEMORY_MAP
+};
 
 #[no_mangle]
 #[used]

@@ -34,7 +34,19 @@ fn rom_build_inner(
         platform.clone().unwrap_or_else(|| "emulator".to_string())
     );
     let rom = crate::revisioned_name(&format!("{target_name}{feature_suffix}"))?;
-    let manifest = manifest_file(platform.as_deref(), false)?;
+    let mcu1 = features.as_deref().is_some_and(|features| {
+        features
+            .split(',')
+            .any(|feature| feature == "test-lpcip-usb-stress-mcu1")
+    });
+    let manifest = if mcu1 {
+        if platform.as_deref() != Some("fpga") {
+            bail!("The secondary MCU stress ROM requires --platform fpga");
+        }
+        PROJECT_ROOT.join("firmware-bundler/reference/fpga/usb-stress-mcu1.toml")
+    } else {
+        manifest_file(platform.as_deref(), false)?
+    };
     let common = Common {
         manifest,
         target_dir,

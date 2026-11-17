@@ -25,8 +25,11 @@ pub use stress::UsbStressDriver;
 
 /// All caller-supplied USB configuration. No release identity or mapping default.
 pub struct UsbParams {
+    /// False for a secondary controller: never access shared PHY/hub/recovery CSRs.
+    pub shared_phy_owner: bool,
+    /// Device CSR window. Shared owner uses COMBO; secondary uses the DEV1 window.
     pub registers: StaticRef<usb_combo::regs::UsbCombo>,
-    /// Dedicated Device 0 SRAM: enumeration reserves 448 bytes; stress reserves 1536.
+    /// Selected device's private SRAM: enumeration reserves 448 bytes; stress 1536.
     pub packet_memory: StaticRef<usb_dev0_mem::regs::UsbDev0Mem>,
     pub vendor_id: u16,
     pub product_id: u16,
@@ -171,7 +174,7 @@ impl LpcipUsbDriver {
         if !self.params.registers.dev0_csr_config.is_set(ConfigT::Ulpi) {
             return Err(UsbError::UnsupportedPhyInterface);
         }
-        if self.params.enable_logs {
+        if self.params.enable_logs && self.params.shared_phy_owner {
             caliptra_mcu_romtime::println!(
                 "[usb] CONFIG={} ULPIDEBUG={}",
                 HexWord(self.params.registers.dev0_csr_config.get()),
@@ -203,24 +206,26 @@ impl LpcipUsbDriver {
                 HexWord(memory)
             );
         }
-        let mut identity = [0; 4];
-        for (address, value) in identity.iter_mut().enumerate() {
-            *value = self.ulpi(address as u8, None)?;
-        }
-        if self.params.enable_logs {
-            caliptra_mcu_romtime::println!(
-                "[usb] PHY VID={} PID={}",
-                HexWord(u32::from(u16::from_le_bytes([identity[0], identity[1]]))),
-                HexWord(u32::from(u16::from_le_bytes([identity[2], identity[3]])))
-            );
-        }
-        if identity != [0x24, 0x04, 0x07, 0] {
-            return Err(UsbError::PhyIdentityMismatch);
-        }
-        self.ulpi(4, Some(0x40))?; // HS device mode, SUSPENDM keeps the PHY awake.
-        self.ulpi(0x0a, Some(0))?; // No pull-downs, VBUS drive or discharge.
-        if self.ulpi(4, None)? != 0x40 || self.ulpi(0x0a, None)? != 0 {
-            return Err(UsbError::PhyConfigurationMismatch);
+        if self.params.shared_phy_owner {
+            let mut identity = [0; 4];
+            for (address, value) in identity.iter_mut().enumerate() {
+                *value = self.ulpi(address as u8, None)?;
+            }
+            if self.params.enable_logs {
+                caliptra_mcu_romtime::println!(
+                    "[usb] PHY VID={} PID={}",
+                    HexWord(u32::from(u16::from_le_bytes([identity[0], identity[1]]))),
+                    HexWord(u32::from(u16::from_le_bytes([identity[2], identity[3]])))
+                );
+            }
+            if identity != [0x24, 0x04, 0x07, 0] {
+                return Err(UsbError::PhyIdentityMismatch);
+            }
+            self.ulpi(4, Some(0x40))?; // HS device mode, SUSPENDM keeps the PHY awake.
+            self.ulpi(0x0a, Some(0))?; // No pull-downs, VBUS drive or discharge.
+            if self.ulpi(4, None)? != 0x40 || self.ulpi(0x0a, None)? != 0 {
+                return Err(UsbError::PhyConfigurationMismatch);
+            }
         }
         if self.params.enable_logs {
             caliptra_mcu_romtime::println!("[usb] PHY configured; waiting for VBUS");
@@ -303,7 +308,10 @@ impl LpcipUsbDriver {
     }
 
     fn validate(&self) -> Result<(), UsbError> {
-        if self.params.poll_limit == 0 || self.params.max_power_2ma > 250 {
+        if self.params.poll_limit == 0
+            || self.params.max_power_2ma > 250
+            || (self.params.enable_hub && !self.params.shared_phy_owner)
+        {
             return Err(UsbError::InvalidParameters);
         }
         if self.params.remote_wakeup {
